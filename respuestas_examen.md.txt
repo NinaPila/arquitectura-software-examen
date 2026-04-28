@@ -1,0 +1,414 @@
+⋆˚꩜｡ 1A:
+☁︎ PERSONAS ☁︎
+Estudiante: Solicita prestamos, reserva salas y consulta multas.
+Bibliotecario: Gestiona prestamos y recursos.
+Administrador: Configura y supervisa sistema.
+
+☁︎ SISTEMA CENTRAL ☁︎
+Sistema de Gestión CETYS
+Gestiona préstamos, reservas de salas y multas estudiantiles.
+
+☁︎ SISTEMAS EXTERNOS ☁︎
+Catálogo CETYS
+Consulta de libros.
+Sistema de Pagos Bancario
+Procrsamiento de fianzas y multas.
+Directorio Institucional LDAP
+Autenticación y datos estudiantiles.
+
+☁︎ RELACIONES ☁︎
+Estudiante -> Sistema CETYS
+Bibliotecario -> Sistema CETYS
+Admin -> Sistema CETYS
+
+Sistema CETYS -> Catálogo CETYS
+Sistema CETYS -> Banco
+Sistema CETYS -> LDAP
+
+---------------------------------------------------------------------------------------------
+
+⋆˚꩜｡ 1B:
+☁︎ CONTENEDORES ☁︎
+1.- Web App
+Tecnología:
+React
+
+Responsabilidad:
+Interfaz de usurio.
+
+Protocolo:
+HTTPS/REST
+
+2.- API Backend
+Tecnología:
+Spring Boot.
+
+Responsabilidad:
+Lógica de negocio e integraciones.
+
+Protocolos:
+
+SOAP → Catalogo
+REST → Banco
+LDAP
+
+3.- Base de Datos
+Tecnología:
+PostgreSQL
+
+Responsabilidad:
+Persistencia.
+
+4.- Worker de Notificaciones
+Tecnología:
+Node/Python Worker
+
+Responsabilidad:
+Tareas asíncronas
+
+5.- Servicio Auditoría
+Tecnología:
+Microservicio logging
+
+Responsabilidad:
+Log central único.
+
+---------------------------------------------------------------------------------------------
+
+⋆˚꩜｡ 1C:
+☁︎ COMPONENTES ☁︎
+
+AuthComponent
+PrestamoService
+UsuarioFactory (Factory)
+CatalogoAdapter (Adapter)
+PagoAdapter (Adapter)
+AuditoriaLogger (Singleton)
+
+---------------------------------------------------------------------------------------------
+
+⋆˚꩜｡ 2A:
+☁︎ CODIGO SINGLETON ☁︎
+
+public class AuditoriaLogger {
+
+private static AuditoriaLogger instancia;
+
+private AuditoriaLogger(){}
+
+public static synchronized
+AuditoriaLogger getInstancia(){
+
+if(instancia==null)
+instancia=new AuditoriaLogger();
+
+return instancia;
+}
+
+public void registrar(
+String evento,
+String usuario){
+
+System.out.println(
+usuario + " " + evento);
+
+}
+
+}
+
+☁︎ REFLEXION ☁︎
+
+Una sola instancia garantiza:
+
+consistencia
+log centralizado
+evita duplicados
+
+Dos instancias:
+fragmentan auditoría.
+
+---------------------------------------------------------------------------------------------
+
+⋆˚꩜｡ 2B:
+☁︎ CODIGO FACTORY ☁︎
+<<< EN CARPETA FACTORY
+
+☁︎ REFLEXION ☁︎
+¿cmo agregar Posgrado sin modificar clientes?
+Solo agrego:
+Posgrado.java
+
+y la fábrica lo reconoce.
+El código cliente sigue igual.
+
+Principio:
+Open Closed Principle
+
+---------------------------------------------------------------------------------------------
+
+⋆˚꩜｡ 2C:
+☁︎ CLASES ☁︎
+CatalogoBiblioteca = Target
+
+CatalogoCETYS = Adaptee
+
+CatalogoAdapter = Adapter
+
+Libro = modelo interno
+ResultadoSOAP = respuesta externa
+
+---------------------------------------------------------------------------------------------
+
+⋆˚꩜｡ 2D:
+☁︎ CODIGO BUILDER ☁︎
+<<< EN CARPETA BUILDER
+
+☁︎ CLASES ☁︎
+SolicitudPrestamo = producto complejo
+
+Builder = constructor paso a paso
+
+Estudiante/Libro = dependencias
+
+---------------------------------------------------------------------------------------------
+
+⋆˚꩜｡ 3A:
+☁︎Clase problemática
+GestorBiblioteca
+
+☁︎métodos que contiene:
+prestarLibro()
+devolverLibro()
+registrarMulta()
+enviarEmailNotificacion()
+generarReportePDF()
+autenticarUsuario()
+consultarCatalogoCETYS()
+
+☁︎1 Principios SOLID violados☁︎
+☁︎SRP - Single Responsibility Principle
+Este principio dice que una clase debe tener una sola razón para cambiar.
+La clase viola SRP porque mezcla muchas responsabilidades:
+
+🏻 gestión de préstamos
+🏻 devolución de libros
+🏻 multas.
+🏻 notificaciones.
+🏻 generación de reportes
+🏻 autenticación
+🏻 integración con catálogo externo.
+
+Eso significa que si cambia cualquiera de esas áreas habría que modificar la misma clase.
+
+☁︎Ejemplos:
+
+Si cambia:
+el formato PDF
+el sistema de correo
+reglas de multas
+autenticación LDAP
+API del catálogo
+
+todo impacta a GestorBiblioteca.
+Eso es una violación clara de SRP.
+
+☁︎OCP - Open Closed Principle☁︎
+
+Este principio dice:
+Abierto para extensión / cerrado para modificación
+
+🏻 Se viola porque si mañana se agrega:
+🏻 notificaciones por SMS
+🏻 un nuevo catálogo
+🏻 autenticación OAuth
+
+hay que modificar la clase existente.
+No está diseñada para extenderse sin cambiar código.
+
+☁︎DIP - Dependency Inversion Principle☁︎
+
+Este principio dice:
+Depender de abstraciones / no de implementaciones concretas
+
+La clase depende directo de:
+🏻 EmailService concreto
+🏻 CatalogoCETYS concreto
+🏻 LDAP concreto
+🏻 PDFGenerator concreto
+
+Eso genera alto acoplamiento.
+
+☁︎ISP - Interface Segregation ☁︎
+También hay violación parcial de este principio porque se concentran responsabilidades que distintos clientes no necesitan
+
+☁︎Ejemplo:
+Un bibliotecario ocupa préstamos.
+No necesariamente necesita reportes en PDF o autenticación.
+Todo está mezclado
+
+☁︎2 Refactorización propuesta☁︎
+
+Separar responsabilidades en clases especializadas:
+🏻 PrestamoService
+🏻 MultaService
+🏻 NotificacionService
+🏻 Reporteservice
+🏻 AuthService
+🏻 CatalogoAdapter
+
+☁︎Responsabilidad de cada una:
+
+☁︎PrestamoService☁︎
+prestarLibro()
+devolverLibro()
+
+☁︎MultaService☁︎
+registrarMulta()
+
+☁︎NotificacionService☁︎
+enviarEmailNotificacion()
+
+☁︎ReporteService☁︎
+generarReportePDF()
+
+☁︎AuthService☁︎
+autenticarUsuario()
+
+☁︎CatalogoAdapter☁︎
+consultarCatalogoCETYS()
+
+☁︎3 Relación con Dependency Rule☁︎
+
+☁︎En Clean Architecture:
+las dependencias deben apuntar hacia adentro
+
+☁︎Capas☁︎
+🏻 Frameworks
+🏻 Adapters
+🏻 Use Cases
+🏻 Entities
+
+El domini no depende de infraestructura.
+
+☁︎Antes:
+GestorBiblioteca -> dependía directamente de todo.
+
+☁︎Después:
+los servicios dependen de interfaces como:
+
+🏻 ICatalogo
+🏻 INotificacion
+🏻 IRepositorioPrestamos
+
+y no de clases concretas.
+
+☁︎Ejemplo incorrecto:
+new CatalogoCETYS()
+
+☁︎Correcto:
+CatalogoBiblioteca catalogo
+
+Eso cumple Dependency Rule.
+
+☁︎Beneficios de la refactorización☁︎
+
+🏻 menor acoplamiento.
+🏻 mayor cohesión.
+🏻 cambios aislados.
+🏻 pruebas más simples
+🏻 mantenimiento más fácil
+🏻 cumplimiento de SOLID
+🏻 alineación con Clean Architectur
+
+---------------------------------------------------------------------------------------------
+
+⋆˚꩜｡ 3B:
+☁︎¿Cómo cambiar MySQL por Mongo?☁︎
+
+☁︎Solo se cambia la implementación concreta:
+RepositorioPrestamos repo =
+new MongoRepositorioPrestamos();
+
+☁︎No se modifica:
+RegistrarPrestamoUseCase
+
+porque el caso de uso depende de la abstracción RepositorioPrestamos y no de una base de datos específica.
+Esto permite cambiar tecnología de persistencia sin tocar la lógica del negocio.
+
+☁︎Cómo la Dependency Rule lo garantiza☁︎
+
+☁︎La Dependency Rule establece que:
+las dependencias apuntan hacia adentro
+La infraestructura depende del dominio, no al revés.
+
+☁︎El use case depende de:
+RepositorioPrestamos
+
+y no de:
+🏻 MySQLRepositorioPrestamos
+🏻 MongoRepositorioPrestamos
+
+Por eso cambiar de base de datos no afecta el caso de uso.
+
+☁︎Patrón implícito☁︎
+
+☁︎Aparece el patrón Strategy.
+
+Las distintas implementaciones:
+🏻 MySQLRepositorioPrestamos
+🏻 MongoRepositorioPrestamos
+
+son estrategias intercambiables para persistencia
+Comparten una misma interfaz y pueden sustituirse sin cambiar el cliente.
+
+---------------------------------------------------------------------------------------------
+
+⋆˚꩜｡ 4:
+☁︎FLUJO CRONOLOGICO☁︎
+1. El estudiante solicita un préstamo desde Web App.
+2. UsuarioFactory crea el tipo de usuario
+(Factory)
+3. PrestamoService procesa la solicitud.
+4. CatalogoAdapter consulta disponibilidad del libro
+(Adapter).
+5. PagoAdapter conecta con sistema bancario para cobrar fianza
+(Adapter)
+6. SolicitudPrestamoBuilder construye el objeto préstamo
+(Builder)
+7. AuditoriaLogger registra la operación
+(Singleton).
+
+☁︎DONDE APARECE CADA PATRON☁︎
+🏻 Factory:
+creación extensible de usuarios.
+
+🏻 Adapter:
+integración desacoplada con catálogo y banco.
+
+🏻 Builder:
+construcción segura de SolicitudPrestamo.
+
+🏻 Singleton:
+único registro de auditoría.
+
+☁︎Niveles C4 donde vive cada interacción☁︎
+Nivel 1 Contexto:
+🏻 Usuario -> Sistema CETYS
+
+Nivel 2 Contenedores:
+🏻 Web App -> API Backend -> Banco
+
+Nivel 3 Componentes:
+🏻 PrestamoService
+🏻 CatalogoAdapter
+🏻 PagoAdapter
+🏻 AuditoriaLogger
+
+☁︎DECISION ARQUITECTONICA☁︎
+Se decidió usar Adapter para integrar el sistema bancario.
+
+Justificación:
+permite desacoplar la lógica interna del proveedor externo.
+Si cambia la API del banco o se reemplaza proveedor,
+solo cambia el adapter y no la lógica del negocio.
+
